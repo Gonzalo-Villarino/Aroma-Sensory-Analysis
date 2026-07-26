@@ -1,0 +1,36 @@
+from fastapi.testclient import TestClient
+
+from sensory_rag.api import app, index
+
+
+client = TestClient(app)
+
+
+def test_health_and_query_workflow(tmp_path) -> None:
+    (tmp_path / "study.md").write_text(
+        "A mixed-effects logistic model compared sensory selections at T2 and T1.",
+        encoding="utf-8",
+    )
+
+    health = client.get("/health")
+    assert health.status_code == 200
+
+    indexed = client.post("/index", json={"root": str(tmp_path)})
+    assert indexed.status_code == 200
+    assert indexed.json()["indexed_chunks"] == 1
+
+    response = client.post(
+        "/query",
+        json={"question": "Which model compared T2 and T1?", "top_k": 1},
+    )
+    assert response.status_code == 200
+    assert response.json()["citations"] == ["study.md#chunk-0"]
+    index.documents.clear()
+    index.vectors.clear()
+
+
+def test_query_requires_an_index() -> None:
+    index.documents.clear()
+    index.vectors.clear()
+    response = client.post("/query", json={"question": "What model was used?"})
+    assert response.status_code == 409
