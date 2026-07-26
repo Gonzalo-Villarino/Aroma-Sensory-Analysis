@@ -34,3 +34,19 @@ def test_query_requires_an_index() -> None:
     index.vectors.clear()
     response = client.post("/query", json={"question": "What model was used?"})
     assert response.status_code == 409
+
+
+def test_repeatability_quality_endpoint() -> None:
+    response = client.post(
+        "/quality/repeatability",
+        json={
+            "records": [
+                {"panelist_id": "P01", "sample_id": "LM_1", "jaccard": 0.9},
+                {"panelist_id": "P01", "sample_id": "LM_2", "jaccard": 0.8},
+                {"panelist_id": "P02", "sample_id": "LM_1", "jaccard": 0.2},
+                {"panelist_id": "P02", "sample_id": "LM_2", "jaccard": 0.1},
+            ]
+        },
+    )
+    assert response.status_code == 200
+    assert response.json()["panelists"][0]["panelist_id"] == "P02"
